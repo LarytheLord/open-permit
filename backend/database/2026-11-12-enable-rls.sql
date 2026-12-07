@@ -96,4 +96,31 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authen
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
 
+-- End-state assertion: abort and roll back unless RLS is on and anon/authenticated
+-- hold no privileges on any of the tables and views above.
+DO $$
+DECLARE r record;
+BEGIN
+    FOR r IN
+        SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity
+          AND c.relname IN ('users','permits','objections','activity_log','access_approvals',
+                            'feedback_submissions','ingestion_schedule','ingestion_runs','letter_generation_runs')
+    LOOP
+        RAISE EXCEPTION 'RLS still off on public.%', r.relname;
+    END LOOP;
+    FOR r IN
+        SELECT c.relname, g.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN (VALUES ('anon'), ('authenticated')) AS g(rolname)
+        WHERE n.nspname = 'public' AND c.relkind IN ('r','v')
+          AND c.relname IN ('users','permits','objections','activity_log','access_approvals',
+                            'feedback_submissions','ingestion_schedule','ingestion_runs','letter_generation_runs',
+                            'stats_view','recent_activity_view')
+          AND (has_table_privilege(g.rolname, c.oid, 'SELECT') OR has_table_privilege(g.rolname, c.oid, 'INSERT')
+               OR has_table_privilege(g.rolname, c.oid, 'UPDATE') OR has_table_privilege(g.rolname, c.oid, 'DELETE'))
+    LOOP
+        RAISE EXCEPTION '% still has privileges on public.%', r.rolname, r.relname;
+    END LOOP;
+END $$;
+
 COMMIT;
