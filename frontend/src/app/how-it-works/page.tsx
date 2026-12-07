@@ -221,7 +221,7 @@ export default function HowItWorksPage() {
             How <span className="gradient-text">Open Permit</span> Works
           </h1>
           <p className="text-gray-500 text-lg max-w-2xl mx-auto leading-relaxed">
-            From permit filing to community response — in under 2 minutes. One platform for citizens, NGOs, organisations, and governments.
+            From permit filing to community response — in minutes. One platform for citizens, NGOs, organisations, and governments.
           </p>
         </div>
 
@@ -232,7 +232,7 @@ export default function HowItWorksPage() {
               <div className="text-3xl font-bold text-emerald-400 mb-2">01</div>
               <h3 className="font-semibold mb-2">Permits Are Filed</h3>
               <p className="text-gray-500 text-sm">
-                Open Permit monitors permit databases across 8+ countries and
+                Open Permit monitors permit databases across multiple countries and
                 surfaces filings that matter.
               </p>
             </div>
@@ -240,7 +240,7 @@ export default function HowItWorksPage() {
               <div className="text-3xl font-bold text-blue-400 mb-2">02</div>
               <h3 className="font-semibold mb-2">AI Analyses Impact</h3>
               <p className="text-gray-500 text-sm">
-                Each permit is matched against 37+ laws. Impact reports and
+                Each permit is matched against local planning and environmental law. Impact reports and
                 legal citations are generated automatically.
               </p>
             </div>

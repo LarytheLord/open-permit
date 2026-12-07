@@ -24,6 +24,7 @@ import Link from "next/link";
 import AuthModal from "../components/AuthModal";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import { PERMIT_COUNTRIES } from "../lib/countries.mjs";
 import { defaultEmailSubject, resolveEmailSubject, templateFallbackNote } from "../lib/letterText.mjs";
 // PersonaSelector card-grid component available at ../components/PersonaSelector
 // Using a simpler grouped <select> dropdown for now
@@ -297,6 +298,8 @@ function pickLatestPendingPermit(permits: Permit[]) {
 }
 
 /* ─── Main Component ─── */
+const PERMITS_PAGE_SIZE = 100;
+
 export default function Home() {
   const [permits, setPermits] = useState<Permit[]>([]);
   const [heroPermit, setHeroPermit] = useState<Permit | null>(null);
@@ -331,6 +334,7 @@ export default function Home() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCountry, setSelectedCountry] = useState("All");
+  const selectedCountryRef = useRef("All");
   const [selectedPermitDomain, setSelectedPermitDomain] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -395,7 +399,7 @@ export default function Home() {
           .catch(() => null);
 
         const [permitsRes, statsData, heroPermitData, personaData] = await Promise.all([
-          fetch(`${API_BASE}/api/permits`, {
+          fetch(`${API_BASE}/api/permits?limit=${PERMITS_PAGE_SIZE}${selectedCountryRef.current !== "All" ? `&country=${encodeURIComponent(selectedCountryRef.current)}` : ""}`, {
             headers: permitHeaders,
           }),
           statsPromise,
@@ -424,6 +428,29 @@ export default function Home() {
 
     loadData();
   }, [API_BASE, token, isMounted]);
+
+  // The full list is ~35 MB, so only a page is loaded. Picking a country asks the API for that country.
+  const countryFetchSeen = useRef(false);
+  useEffect(() => {
+    if (!isMounted) return;
+    if (!countryFetchSeen.current) {
+      countryFetchSeen.current = true;
+      return;
+    }
+    selectedCountryRef.current = selectedCountry;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ limit: String(PERMITS_PAGE_SIZE) });
+    if (selectedCountry !== "All") query.set("country", selectedCountry);
+    const headers: HeadersInit = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    fetch(`${API_BASE}/api/permits?${query.toString()}`, { headers, signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        setPermits(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [selectedCountry, API_BASE, token, isMounted]);
 
   const fetchUsage = async (authToken?: string | null) => {
     try {
@@ -730,7 +757,7 @@ export default function Home() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const uniqueCountries = Array.from(new Set(permits.map((p) => p.country))).sort();
+  const uniqueCountries = [...PERMIT_COUNTRIES].sort();
   const uniqueDomains = Array.from(
     new Set(
       permits
@@ -819,7 +846,7 @@ export default function Home() {
               </h1>
 
               <p className="animate-fade-in-up text-lg text-gray-500 max-w-xl mb-8 leading-relaxed" style={{ animationDelay: "160ms" }}>
-                Open Permit monitors planning applications for industrial developments across multiple countries. When a permit is filed, we help communities generate legally grounded objection letters — in under 2 minutes, backed by 37+ laws.
+                Open Permit monitors planning applications for industrial developments across multiple countries. When a permit is filed, we help communities generate legally grounded objection letters — in minutes, grounded in local planning and environmental law.
               </p>
 
               <div className="animate-fade-in-up flex flex-wrap gap-3 mb-9" style={{ animationDelay: "240ms" }}>
@@ -924,7 +951,7 @@ export default function Home() {
             <h2 className="text-3xl md:text-4xl font-bold">Three steps to real impact</h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
-            <StepCard num="01" title="Find a Permit" desc="Browse the Open Permit intelligence feed across 8+ countries. Filter by permit type, country, location, or activity." icon={<Search className="w-5 h-5" />} />
+            <StepCard num="01" title="Find a Permit" desc="Browse the Open Permit intelligence feed across multiple countries. Filter by permit type, country, location, or activity." icon={<Search className="w-5 h-5" />} />
             <StepCard num="02" title="AI Drafts Your Letter" desc="Our AI analyzes relevant laws, then writes a legally grounded objection — personalized to the specific permit." icon={<Sparkles className="w-5 h-5" />} />
             <StepCard num="03" title="Submit to Authorities" desc="Use authority contact details, review the draft, and send from your own email client." icon={<Mail className="w-5 h-5" />} />
           </div>
@@ -973,7 +1000,7 @@ export default function Home() {
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-400/80 mb-2">Permit database</p>
                   <h2 className="text-3xl font-bold">Browse Violations</h2>
-                  <p className="text-gray-500 mt-1 text-sm">{filteredPermits.length} of {permits.length} permits</p>
+                  <p className="text-gray-500 mt-1 text-sm">Showing {filteredPermits.length} permits. Pick a country to see more.</p>
                 </div>
                 <div className="flex gap-3 w-full md:w-auto">
                   <div className="relative flex-1 md:w-72">
