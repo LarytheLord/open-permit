@@ -1446,34 +1446,78 @@ app.get('/api/public/latest-pending-permit', async (_req, res) => {
     }
 });
 
+// Building the full permit list (Supabase read, merge, classify, trust filter, score, sort)
+// takes seconds for ~40k permits, so it is cached briefly and shared by concurrent requests.
+// The result does not depend on the caller, and the per-request filters below keep order,
+// so filtering the cached sorted list matches sorting the filtered list.
+const PERMIT_LIST_TTL_MS = 60 * 1000;
+let permitListCache = { at: 0, list: null, pending: null };
+
+function invalidatePermitListCache() {
+    permitListCache = { at: 0, list: null, pending: null };
+}
+
+async function buildSortedPermitList() {
+    const trustedSources = buildTrustedSourceSet();
+    let supabasePermits = [];
+    let supabaseOk = !supabase;
+    if (supabase) {
+        try {
+            const { data, error } = await supabase
+                .from('permits')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .range(0, 4999);
+            if (!error && Array.isArray(data)) {
+                supabasePermits = data;
+                supabaseOk = true;
+            }
+        } catch (supabaseError) {
+            console.warn('Supabase permits query failed, continuing with JSON permits:', supabaseError.message);
+        }
+    }
+
+    let list = mergePermitSets(supabasePermits, allPermits()).map((permit) => withPermitDomain(permit));
+    if (realPermitsOnly) {
+        list = list.filter((permit) => isTrustedPermitRecord(permit, trustedSources));
+    }
+    return { list: annotateAndSortPermits(list), cacheable: supabaseOk };
+}
+
+async function getSortedPermitList() {
+    const now = Date.now();
+    if (permitListCache.list && now - permitListCache.at < PERMIT_LIST_TTL_MS) {
+        return permitListCache.list;
+    }
+    if (permitListCache.pending) return permitListCache.pending;
+
+    const generation = permitListCache;
+    const pending = buildSortedPermitList()
+        .then(({ list, cacheable }) => {
+            // A newer invalidation replaced the cache object while this build ran: do not store.
+            if (cacheable && permitListCache === generation) {
+                permitListCache = { at: Date.now(), list, pending: null };
+            } else if (permitListCache === generation) {
+                permitListCache.pending = null;
+            }
+            return list;
+        })
+        .catch((error) => {
+            if (permitListCache === generation) permitListCache.pending = null;
+            throw error;
+        });
+    permitListCache.pending = pending;
+    return pending;
+}
+
 app.get('/api/permits', optionalAuth, async (req, res) => {
     try {
         const { country, status, category } = req.query;
         const permitDomain = normalizePermitDomain(
             req.query.permit_domain || req.query.permitType || req.query.permit_type || req.query.domain,
         );
-        const trustedSources = buildTrustedSourceSet();
 
-        let supabasePermits = [];
-        if (supabase) {
-            try {
-                const { data, error } = await supabase
-                    .from('permits')
-                    .select('*')
-                    .order('created_at', { ascending: false })
-                    .range(0, 4999);
-                if (!error && Array.isArray(data)) {
-                    supabasePermits = data;
-                }
-            } catch (supabaseError) {
-                console.warn('Supabase permits query failed, continuing with JSON permits:', supabaseError.message);
-            }
-        }
-
-        let filtered = mergePermitSets(supabasePermits, allPermits()).map((permit) => withPermitDomain(permit));
-        if (realPermitsOnly) {
-            filtered = filtered.filter((permit) => isTrustedPermitRecord(permit, trustedSources));
-        }
+        let filtered = await getSortedPermitList();
         if (country && country !== 'All') {
             const countryQuery = String(country).toLowerCase();
             filtered = filtered.filter((p) => String(p.country || '').toLowerCase().includes(countryQuery));
@@ -1481,7 +1525,6 @@ app.get('/api/permits', optionalAuth, async (req, res) => {
         if (status) filtered = filtered.filter((p) => String(p.status || '') === String(status));
         if (category) filtered = filtered.filter((p) => String(p.category || '') === String(category));
         if (permitDomain) filtered = filtered.filter((p) => String(p.permit_domain || '') === permitDomain);
-        filtered = annotateAndSortPermits(filtered);
 
         const limitRaw = req.query.limit ? Number.parseInt(String(req.query.limit), 10) : null;
         const pageRaw = req.query.page ? Number.parseInt(String(req.query.page), 10) : 1;
@@ -1558,6 +1601,7 @@ app.post('/api/permits', authenticateToken, requireApprovedAccess, async (req, r
             created_at: new Date().toISOString(),
         };
         submittedPermitsData.push(newPermit);
+        invalidatePermitListCache();
         writeArrayFile('submitted-permits.json', submittedPermitsData);
         res.status(201).json(newPermit);
     } catch (error) {
@@ -2981,6 +3025,7 @@ app.post('/api/admin/permit-sources/sync', authenticateToken, requireAdmin, asyn
         }
 
         persistPermitIngestionData();
+        invalidatePermitListCache();
 
         return res.json({
             message: 'Permit sync completed',
