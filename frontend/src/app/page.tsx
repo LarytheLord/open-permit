@@ -9,7 +9,6 @@ import {
   ExternalLink,
   ArrowLeft,
   ChevronRight,
-  Shield,
   Zap,
   Globe,
   Activity,
@@ -50,7 +49,7 @@ interface Permit {
 interface Stats {
   totalPermits: number;
   countriesCovered: number;
-  potentialAnimalsProtected: number;
+  potentialAnimalsProtected: number | null;
   objectionsGenerated: number;
   avgGenerationTime: string;
   recentActivity: { action: string; target: string; country: string; time: string }[];
@@ -759,7 +758,6 @@ export default function Home() {
 
   const animPermits = useAnimatedCounter(stats?.totalPermits || 0);
   const animCountries = useAnimatedCounter(stats?.countriesCovered || 0);
-  const animAnimals = useAnimatedCounter(stats?.potentialAnimalsProtected || 0, 2500);
   const animObjections = useAnimatedCounter(stats?.objectionsGenerated || 0);
   const lettersUsage = usage?.letters?.usage;
   const selectedPermitNotes = parsePermitNotes(selectedPermit);
@@ -812,7 +810,7 @@ export default function Home() {
             <div>
               <div className="animate-fade-in-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/5 text-emerald-600 text-xs font-medium mb-7">
                 <span className="live-dot" />
-                {stats?.totalPermits || 207} active permits · 8 countries
+                {stats?.totalPermits != null ? `${stats.totalPermits.toLocaleString()} permits · ${stats.countriesCovered} countries` : "Monitoring permits worldwide"}
               </div>
 
               <h1 className="animate-fade-in-up text-5xl sm:text-6xl md:text-[3.75rem] font-extrabold tracking-tight leading-[1.08] mb-6 text-slate-900" style={{ animationDelay: "80ms" }}>
@@ -821,7 +819,7 @@ export default function Home() {
               </h1>
 
               <p className="animate-fade-in-up text-lg text-gray-500 max-w-xl mb-8 leading-relaxed" style={{ animationDelay: "160ms" }}>
-                Open Permit monitors planning applications for industrial developments across 8 countries. When a permit is filed, we help communities generate legally grounded objection letters — in under 2 minutes, backed by 37+ laws.
+                Open Permit monitors planning applications for industrial developments across multiple countries. When a permit is filed, we help communities generate legally grounded objection letters — in under 2 minutes, backed by 37+ laws.
               </p>
 
               <div className="animate-fade-in-up flex flex-wrap gap-3 mb-9" style={{ animationDelay: "240ms" }}>
@@ -856,11 +854,10 @@ export default function Home() {
           </div>
 
           {/* ── Stats Row ── */}
-          <div className="animate-fade-in-up grid grid-cols-2 md:grid-cols-4 gap-4 mt-16" style={{ animationDelay: "400ms" }}>
+          <div className="animate-fade-in-up grid grid-cols-1 sm:grid-cols-3 gap-4 mt-16" style={{ animationDelay: "400ms" }}>
             <StatCard icon={<FileText className="w-4 h-4" />} value={animPermits} label="Permits Monitored" />
             <StatCard icon={<Globe className="w-4 h-4" />} value={animCountries} label="Countries" />
-            <StatCard icon={<Shield className="w-4 h-4" />} value={animAnimals.toLocaleString()} label="Animals at Risk" />
-            <StatCard icon={<Zap className="w-4 h-4" />} value={animObjections} label="Objections Filed" />
+            <StatCard icon={<Zap className="w-4 h-4" />} value={animObjections} label="Objections Generated" />
           </div>
         </div>
       </section>
@@ -1402,7 +1399,7 @@ export default function Home() {
             <div className="glass-card p-12 text-center relative">
               <h2 className="text-3xl font-bold mb-4">Your objection could tip the balance</h2>
               <p className="text-gray-600 mb-8 max-w-lg mx-auto leading-relaxed">
-                Every legally grounded objection forces authorities to respond. Join advocates in 8 countries fighting harmful developments through law.
+                Every legally grounded objection forces authorities to respond. Join advocates around the world fighting harmful developments through law.
               </p>
               <a href="#permits" className="group inline-flex items-center gap-2 px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-semibold rounded-xl transition-all hover:shadow-lg hover:shadow-emerald-500/20">
                 Generate Your First Objection

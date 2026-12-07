@@ -142,3 +142,17 @@ test('Closed is not a pending status for the public preview', () => {
   assert.equal(res.closed, false);
   assert.equal(res.pending, true);
 });
+
+function buildCheck(n) { return Number.isInteger(n) && n >= 0; }
+
+test('stats are computed from real permits with no invented fallbacks', () => {
+  const out = runInServer(`
+    const st = s.buildRealStats(null);
+    return { st };
+  `);
+  assert.equal(typeof out.st.totalPermits, 'number');
+  assert.notEqual(out.st.potentialAnimalsProtected, 2847000);
+  assert.equal(out.st.potentialAnimalsProtected, null);
+  assert.equal(buildCheck(out.st.objectionsGenerated), true);
+  assert.ok(Array.isArray(out.st.recentActivity));
+});
