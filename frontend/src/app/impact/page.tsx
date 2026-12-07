@@ -244,8 +244,8 @@ export default function ImpactPage() {
                             <div>
                                 <h3 className="font-bold text-lg mb-3 text-emerald-600">Open Permit&apos;s Solution</h3>
                                 <ul className="space-y-2 text-sm text-slate-600">
-                                    <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> AI generates unique, legally-cited letters in under 2 minutes</li>
-                                    <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> 37+ laws across 6 jurisdictions, automatically matched to each permit</li>
+                                    <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> AI generates unique, legally-cited letters in minutes</li>
+                                    <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> local laws across several jurisdictions, automatically matched to each permit</li>
                                     <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> Each objection is substantive and permit-specific — what regulators must consider</li>
                                     <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> Democratizes legal capacity for underserved communities</li>
                                     <li className="flex gap-2"><span className="text-emerald-500 mt-0.5 font-bold">+</span> 20-year meta-analysis confirms digital tools increase civic participation</li>
