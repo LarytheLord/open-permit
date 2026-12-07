@@ -3004,69 +3004,50 @@ app.post('/api/admin/permit-sources/sync', authenticateToken, requireAdmin, asyn
 // STATS
 // ═══════════════════════════════════════════════════
 
+function buildRealStats(objectionsCount) {
+    const all = allPermits();
+    const countries = new Set(all.map((p) => p.country).filter(Boolean));
+    const titleCase = (s) => s.replace(/\b\w+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+    const recentPermits = [...ingestedPermitsData]
+        .filter((p) => p.created_at && !Number.isNaN(new Date(p.created_at).getTime()))
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, 6);
+    const ingestedActivity = recentPermits.map((p) => ({
+        action: 'Permit Ingested',
+        target: /^[A-Z\s]+$/.test(p.project_title || '') ? titleCase(p.project_title) : p.project_title,
+        country: p.country,
+        time: getRelativeTime(new Date(p.created_at)),
+    }));
+    const loggedActivity = activityLog.slice(-3).map((a) => ({
+        action: String(a.action || '').replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+        target: a.target,
+        country: a.country,
+        time: getRelativeTime(new Date(a.created_at)),
+    }));
+
+    return {
+        totalPermits: all.length,
+        countriesCovered: countries.size,
+        // Capacity strings mix units and ranges, so no honest animal total exists. Always null.
+        potentialAnimalsProtected: null,
+        objectionsGenerated: Number.isFinite(objectionsCount) ? objectionsCount : objectionsData.length,
+        recentActivity: [...loggedActivity, ...ingestedActivity].slice(0, 6),
+    };
+}
+
 app.get('/api/stats', async (req, res) => {
-    try {
-        if (supabase) {
-            const [statsResult, activityResult] = await Promise.all([
-                supabase.from('stats_view').select('*').single(),
-                supabase.from('recent_activity_view').select('*'),
-            ]);
-            if (!statsResult.error && !activityResult.error) {
-                const all = allPermits();
-                const countries = new Set(all.map(p => p.country));
-                return res.json({
-                    totalPermits: parseInt(statsResult.data.total_permits) || all.length,
-                    countriesCovered: parseInt(statsResult.data.countries_covered) || countries.size,
-                    potentialAnimalsProtected: parseInt(statsResult.data.potential_animals_protected) || 2847000,
-                    objectionsGenerated: parseInt(statsResult.data.objections_generated) || (147 + objectionsData.length),
-                    recentActivity: (activityResult.data || []).map(a => ({
-                        action: a.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-                        target: a.target,
-                        country: a.country,
-                        time: getRelativeTime(new Date(a.created_at))
-                    }))
-                });
-            }
+    let objectionsCount = null;
+    if (supabase) {
+        try {
+            const { data, error } = await supabase.from('stats_view').select('objections_generated').single();
+            if (!error && data) objectionsCount = parseInt(data.objections_generated, 10);
+        } catch (_e) {
+            // fall back to local count
         }
-        throw new Error('Use fallback');
-    } catch (e) {
-        // JSON fallback with real-looking data
-        const all = allPermits();
-        const countries = new Set(all.map(p => p.country));
-        const totalCapacity = all.reduce((sum, p) => {
-            const capStr = String(p.capacity || p.details?.capacity || '0');
-            const cap = parseInt(capStr.replace(/[^0-9]/g, '')) || 0;
-            return sum + cap;
-        }, 0);
-
-        // Derive activity from real ingested permits
-        const titleCase = (s) => s.replace(/\b\w+/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
-        const actionTypes = ['Permit Ingested', 'Permit Analyzed', 'Permit Flagged'];
-        const recentPermits = [...ingestedPermitsData]
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-            .slice(0, 6);
-        const baseActivity = recentPermits.map((p, i) => ({
-            action: p.status === 'Pending' ? 'Permit Flagged' : actionTypes[i % actionTypes.length],
-            target: /^[A-Z\s]+$/.test(p.project_title) ? titleCase(p.project_title) : p.project_title,
-            country: p.country,
-            time: getRelativeTime(new Date(p.created_at))
-        }));
-
-        const dynamicActivity = activityLog.slice(-3).map(a => ({
-            action: a.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-            target: a.target,
-            country: a.country,
-            time: getRelativeTime(new Date(a.created_at))
-        }));
-
-        res.json({
-            totalPermits: all.length,
-            countriesCovered: countries.size,
-            potentialAnimalsProtected: totalCapacity > 0 ? totalCapacity : 2847000,
-            objectionsGenerated: 147 + objectionsData.length,
-            recentActivity: [...dynamicActivity, ...baseActivity].slice(0, 6)
-        });
     }
+    // Permit counts come from the same list /api/permits serves (the real ingested data),
+    // not the legacy permits table behind stats_view.
+    res.json(buildRealStats(objectionsCount));
 });
 
 function getRelativeTime(date) {
@@ -3260,6 +3241,7 @@ app.use(jsonErrorHandler);
 
 // Export the app for use in root server
 module.exports = {
+    buildRealStats,
     app,
     jsonErrorHandler,
     // exported for tests
