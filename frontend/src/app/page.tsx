@@ -9,7 +9,6 @@ import {
   ExternalLink,
   ArrowLeft,
   ChevronRight,
-  Shield,
   Zap,
   Globe,
   Activity,
@@ -759,7 +758,6 @@ export default function Home() {
 
   const animPermits = useAnimatedCounter(stats?.totalPermits || 0);
   const animCountries = useAnimatedCounter(stats?.countriesCovered || 0);
-  const animAnimals = useAnimatedCounter(stats?.potentialAnimalsProtected || 0, 2500);
   const animObjections = useAnimatedCounter(stats?.objectionsGenerated || 0);
   const lettersUsage = usage?.letters?.usage;
   const selectedPermitNotes = parsePermitNotes(selectedPermit);
@@ -812,7 +810,7 @@ export default function Home() {
             <div>
               <div className="animate-fade-in-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/5 text-emerald-600 text-xs font-medium mb-7">
                 <span className="live-dot" />
-                {stats ? `${stats.totalPermits.toLocaleString()} permits · ${stats.countriesCovered} countries` : "Monitoring permits worldwide"}
+                {stats?.totalPermits != null ? `${stats.totalPermits.toLocaleString()} permits · ${stats.countriesCovered} countries` : "Monitoring permits worldwide"}
               </div>
 
               <h1 className="animate-fade-in-up text-5xl sm:text-6xl md:text-[3.75rem] font-extrabold tracking-tight leading-[1.08] mb-6 text-slate-900" style={{ animationDelay: "80ms" }}>
@@ -856,12 +854,9 @@ export default function Home() {
           </div>
 
           {/* ── Stats Row ── */}
-          <div className="animate-fade-in-up grid grid-cols-2 md:grid-cols-4 gap-4 mt-16" style={{ animationDelay: "400ms" }}>
+          <div className="animate-fade-in-up grid grid-cols-1 sm:grid-cols-3 gap-4 mt-16" style={{ animationDelay: "400ms" }}>
             <StatCard icon={<FileText className="w-4 h-4" />} value={animPermits} label="Permits Monitored" />
             <StatCard icon={<Globe className="w-4 h-4" />} value={animCountries} label="Countries" />
-            {stats?.potentialAnimalsProtected ? (
-              <StatCard icon={<Shield className="w-4 h-4" />} value={animAnimals.toLocaleString()} label="Recorded Animal Capacity" />
-            ) : null}
             <StatCard icon={<Zap className="w-4 h-4" />} value={animObjections} label="Objections Generated" />
           </div>
         </div>

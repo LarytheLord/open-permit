@@ -152,7 +152,7 @@ test('stats are computed from real permits with no invented fallbacks', () => {
   `);
   assert.equal(typeof out.st.totalPermits, 'number');
   assert.notEqual(out.st.potentialAnimalsProtected, 2847000);
-  assert.ok(out.st.potentialAnimalsProtected === null || out.st.potentialAnimalsProtected > 0);
+  assert.equal(out.st.potentialAnimalsProtected, null);
   assert.equal(buildCheck(out.st.objectionsGenerated), true);
   assert.ok(Array.isArray(out.st.recentActivity));
 });

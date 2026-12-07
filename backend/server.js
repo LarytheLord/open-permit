@@ -3007,11 +3007,6 @@ app.post('/api/admin/permit-sources/sync', authenticateToken, requireAdmin, asyn
 function buildRealStats(objectionsCount) {
     const all = allPermits();
     const countries = new Set(all.map((p) => p.country).filter(Boolean));
-    const totalCapacity = all.reduce((sum, p) => {
-        const capStr = String(p.capacity || p.details?.capacity || '0');
-        return sum + (parseInt(capStr.replace(/[^0-9]/g, ''), 10) || 0);
-    }, 0);
-
     const titleCase = (s) => s.replace(/\b\w+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
     const recentPermits = [...ingestedPermitsData]
         .filter((p) => p.created_at && !Number.isNaN(new Date(p.created_at).getTime()))
@@ -3033,8 +3028,8 @@ function buildRealStats(objectionsCount) {
     return {
         totalPermits: all.length,
         countriesCovered: countries.size,
-        // Sum of recorded farm capacity. null when no permit carries a capacity, never a made-up number.
-        potentialAnimalsProtected: totalCapacity > 0 ? totalCapacity : null,
+        // Capacity strings mix units and ranges, so no honest animal total exists. Always null.
+        potentialAnimalsProtected: null,
         objectionsGenerated: Number.isFinite(objectionsCount) ? objectionsCount : objectionsData.length,
         recentActivity: [...loggedActivity, ...ingestedActivity].slice(0, 6),
     };
