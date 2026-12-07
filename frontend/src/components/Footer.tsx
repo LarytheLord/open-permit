@@ -44,7 +44,7 @@ export default function Footer() {
               Resources
             </h4>
             <div className="space-y-2 text-sm text-gray-500">
-              <span className="block">37+ Laws Integrated</span>
+              <span className="block">Local Laws Integrated</span>
               <span className="block">8 Countries</span>
               <span className="block">6 Jurisdictions</span>
             </div>
@@ -56,7 +56,7 @@ export default function Footer() {
             <div className="space-y-2 text-sm">
               <Link href="/contact" className="block text-gray-500 hover:text-slate-900 transition-colors">Email</Link>
               <Link href="/dashboard" className="block text-gray-500 hover:text-slate-900 transition-colors">Analytics</Link>
-              <a href="https://github.com/LarytheLord/Automated-Factory-Farm-Objection-Generator" target="_blank" rel="noopener noreferrer" className="block text-gray-500 hover:text-slate-900 transition-colors">GitHub</a>
+              <a href="https://github.com/LarytheLord/open-permit" target="_blank" rel="noopener noreferrer" className="block text-gray-500 hover:text-slate-900 transition-colors">GitHub</a>
               <a href="https://www.linkedin.com/in/abidkhan-/" target="_blank" rel="noopener noreferrer" className="block text-gray-500 hover:text-slate-900 transition-colors">LinkedIn</a>
             </div>
           </div>

@@ -27,7 +27,7 @@ const timeline = [
     date: "November 2025",
     title: "The Validation",
     description:
-      "Selected for Code 4 Compassion Washington DC hackathon. Team expanded across 3 continents. Added real legal citations from 37+ laws, automated permit detection, and direct email integration.",
+      "Selected for Code 4 Compassion Washington DC hackathon. Team expanded across 3 continents. Added real legal citations from local laws, automated permit detection, and direct email integration.",
   },
   {
     date: "February 2026",
@@ -51,7 +51,7 @@ const timeline = [
     date: "March 2026",
     title: "Today",
     description:
-      "Distributed team across 3 continents. Live permit monitoring across 8+ countries. Building the platform that makes permit data accessible, actionable, and equitable for everyone.",
+      "Distributed team across 3 continents. Live permit monitoring across multiple countries. Building the platform that makes permit data accessible, actionable, and equitable for everyone.",
   },
 ];
 
@@ -136,7 +136,7 @@ export default function AboutPage() {
           <div className="glass-card p-6 text-center border-emerald-500/20">
             <div className="text-3xl mb-3">⚖️</div>
             <h3 className="font-semibold text-sm mb-2">Our Solution</h3>
-            <p className="text-gray-500 text-sm leading-relaxed">AI that turns permit data into legally grounded objections in under 2 minutes — making it as easy to fight a permit as it is to file one.</p>
+            <p className="text-gray-500 text-sm leading-relaxed">AI that turns permit data into legally grounded objections in minutes — making it as easy to fight a permit as it is to file one.</p>
           </div>
           <div className="glass-card p-6 text-center">
             <div className="text-3xl mb-3">🌍</div>
