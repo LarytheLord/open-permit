@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Read-only status sweep for open-permit. Prints facts, changes nothing, needs no secrets.
+set -u
+R=LarytheLord/open-permit
+FE=https://openpermit.vercel.app
+API=https://final-azure-nu.vercel.app
+hr() { printf '\n== %s\n' "$1"; }
+
+hr "GitHub"
+gh repo view "$R" --json visibility,stargazerCount,forkCount -q '"visibility=\(.visibility) stars=\(.stargazerCount) forks=\(.forkCount)"'
+echo "license: $(gh api "repos/$R/license" -q .license.spdx_id 2>/dev/null || echo none)"
+gh pr list --repo "$R" --json number,baseRefName,isDraft,mergeable,title -q '.[]|"PR #\(.number) -> \(.baseRefName) draft=\(.isDraft) mergeable=\(.mergeable) \(.title[0:60])"'
+echo "open issues: $(gh issue list --repo "$R" --state open --json number -q length)"
+echo "remote branches: $(gh api "repos/$R/branches?per_page=100" -q length)"
+gh api "repos/$R" -q '"secret_scanning=\(.security_and_analysis.secret_scanning.status) push_protection=\(.security_and_analysis.secret_scanning_push_protection.status)"'
+
+hr "master vs what is deployed"
+sha=$(gh api "repos/$R/commits/master" -q .sha)
+echo "master tip: ${sha:0:7}"
+gh api "repos/$R/commits/$sha/status" -q '"vercel statuses on master tip: \(.statuses|length) (0 = Vercel did not build it)"'
+
+hr "Live site and API (GET only)"
+for u in "$FE" "$API"; do
+  printf '%s /api/health -> ' "$u"
+  curl -s --max-time 20 "$u/api/health" | python3 -c "import sys,json; d=json.load(sys.stdin); p=d.get('permits',{}); print(d.get('status'), 'storage='+str(d.get('storage')), 'ingested='+str(p.get('ingested')), 'sources='+str(p.get('trustedSources')))" 2>&1
+done
+printf 'frontend / -> '; curl -s -o /dev/null -w '%{http_code}\n' --max-time 20 "$FE/"
+curl -s --max-time 60 "$FE/api/permits?limit=1000" | python3 -c "
+import sys,json,collections
+d=json.load(sys.stdin)
+c=collections.Counter(x.get('country') for x in d)
+print('sample of',len(d),'permits by country:',dict(c.most_common()))
+print('newest updated_at in sample:',max((x.get('updated_at') or '') for x in d))
+" 2>&1
+printf 'Indonesia permits via API: '; curl -s --max-time 30 "$FE/api/permits?country=Indonesia&limit=50" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))" 2>&1
+printf '/api/stats headline: '; curl -s --max-time 20 "$FE/api/stats" | python3 -c "import sys,json; d=json.load(sys.stdin); print('totalPermits=%s animals=%s objections=%s (compare with health.ingested; these come from Supabase views)' % (d.get('totalPermits'),d.get('potentialAnimalsProtected'),d.get('objectionsGenerated')))" 2>&1
