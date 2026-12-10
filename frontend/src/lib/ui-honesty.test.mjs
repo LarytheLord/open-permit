@@ -72,3 +72,18 @@ test("resolveEmailSubject: a different permit starts from its own default, even 
     nextDefault
   );
 });
+
+test("tracker view stays simplified: permits only, no sign in, letters or pitch sections", () => {
+  const file = path.join(here, "../app/tracker/page.tsx");
+  const source = readFileSync(file, "utf8");
+  for (const banned of ["Sign In", "Navbar", "Footer", "AuthModal", "Backed by", "Supported by", "Live Activity", "Proof it works", "generate-letter", "/future-prototype", "Live Permit Analysis"]) {
+    assert.ok(!source.includes(banned), `tracker must not contain ${banned}`);
+  }
+  assert.ok(source.includes("amdalnet.kemenlh.go.id") || source.includes("AMDALNET_URL"));
+});
+
+test("Indonesian permits point users to search the title on Amdalnet", () => {
+  const lib = readFileSync(path.join(here, "permitNotes.ts"), "utf8");
+  assert.ok(lib.includes("https://amdalnet.kemenlh.go.id/#/"));
+  assert.ok(lib.includes("id_amdalnet"));
+});
