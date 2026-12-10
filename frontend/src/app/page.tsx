@@ -25,6 +25,7 @@ import AuthModal from "../components/AuthModal";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { PERMIT_COUNTRIES } from "../lib/countries.mjs";
+import { parsePermitNotes, parseDateForDisplay, isAmdalnetPermit, AMDALNET_URL, type ParsedPermitNotes } from "../lib/permitNotes";
 import { defaultEmailSubject, resolveEmailSubject, templateFallbackNote } from "../lib/letterText.mjs";
 // PersonaSelector card-grid component available at ../components/PersonaSelector
 // Using a simpler grouped <select> dropdown for now
@@ -87,18 +88,6 @@ interface RecipientSuggestion {
   reason?: string;
 }
 
-interface ParsedPermitNotes {
-  headline?: string;
-  summary?: string;
-  sourceKey?: string;
-  sourceName?: string;
-  sourceUrl?: string;
-  externalId?: string;
-  reference?: string;
-  publishedAt?: string;
-  consultationDeadline?: string;
-  plainNotes?: string;
-}
 
 /* ─── Animated Counter Hook ─── */
 function useAnimatedCounter(target: number, duration = 2000) {
@@ -150,28 +139,6 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
   }
 }
 
-const ORIGINAL_PAYLOAD_MARKER = "Original Payload JSON:";
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function normalizeInlineText(value: string) {
-  return value.replace(/\s+/g, " ").trim();
-}
-
-function getSourceUrlFromNotes(notes?: string) {
-  const match = String(notes || "").match(/Source URL:\s*(https?:\/\/\S+)/i);
-  return match ? match[1].trim() : "";
-}
-
-function parseDateForDisplay(value?: string) {
-  if (!value) return "";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString();
-}
-
 function stripMarkdownArtifacts(text: string) {
   let output = String(text || "");
   output = output.replace(/```[\s\S]*?```/g, "");
@@ -184,89 +151,6 @@ function stripMarkdownArtifacts(text: string) {
   output = output.replace(/^\s*[-*]\s+/gm, "- ");
   output = output.replace(/\n{3,}/g, "\n\n");
   return output.trim();
-}
-
-function parsePermitNotes(permit: Permit | null): ParsedPermitNotes {
-  if (!permit) return {};
-  const rawNotes = String(permit.notes || "").trim();
-  if (!rawNotes) return {};
-
-  const markerIndex = rawNotes.indexOf(ORIGINAL_PAYLOAD_MARKER);
-  const noteBody =
-    markerIndex >= 0 ? rawNotes.slice(0, markerIndex).trim() : rawNotes;
-  const payloadText =
-    markerIndex >= 0
-      ? rawNotes.slice(markerIndex + ORIGINAL_PAYLOAD_MARKER.length).trim()
-      : "";
-
-  const labels = [
-    "Source Key",
-    "Source Name",
-    "Source URL",
-    "External ID",
-    "Published at",
-    "Consultation deadline",
-    "Summary",
-    "Reference",
-  ];
-
-  const normalizedNoteBody = noteBody.replace(
-    /\s+[|/]\s*(?=(Source Key|Source Name|Source URL|External ID|Published at|Consultation deadline|Summary|Reference):)/gi,
-    "\n",
-  );
-
-  const extractLabel = (label: string) => {
-    const otherLabels = labels
-      .filter((item) => item !== label)
-      .map((item) => escapeRegExp(item))
-      .join("|");
-    const pattern = new RegExp(
-      `${escapeRegExp(label)}:\\s*([\\s\\S]*?)(?=\\s*(?:${otherLabels}):|$)`,
-      "i",
-    );
-    const match = normalizedNoteBody.match(pattern);
-    return match ? normalizeInlineText(match[1]) : "";
-  };
-
-  const sourceKey = extractLabel("Source Key");
-  const sourceName = extractLabel("Source Name");
-  const sourceUrl = extractLabel("Source URL") || permit.source_url || getSourceUrlFromNotes(rawNotes);
-  const externalId = extractLabel("External ID") || permit.external_id || "";
-  const publishedAt = extractLabel("Published at") || permit.published_at || "";
-  const consultationDeadline =
-    extractLabel("Consultation deadline") || permit.consultation_deadline || "";
-  const summary = extractLabel("Summary");
-  const reference = extractLabel("Reference");
-
-  const plainNotes = normalizeInlineText(
-    normalizedNoteBody
-      .replace(/\bSource Key:\s*[\s\S]*$/i, "")
-      .replace(/\bSource Name:\s*[\s\S]*$/i, "")
-      .replace(/\bSource URL:\s*[\s\S]*$/i, "")
-      .replace(/\bExternal ID:\s*[\s\S]*$/i, "")
-      .replace(/\bPublished at:\s*[\s\S]*$/i, "")
-      .replace(/\bConsultation deadline:\s*[\s\S]*$/i, "")
-      .replace(/\bSummary:\s*[\s\S]*$/i, "")
-      .replace(/\bReference:\s*[\s\S]*$/i, "")
-      .replace(/\bOriginal Payload JSON:\s*[\s\S]*$/i, "")
-      .replace(/^\s*Official pending permit record \(trusted source\)\.?\s*/i, ""),
-  );
-
-  const headline = noteBody.split("\n").map((line) => line.trim()).find(Boolean) || "";
-
-  return {
-    headline,
-    summary: summary || undefined,
-    sourceKey: sourceKey || undefined,
-    sourceName: sourceName || undefined,
-    sourceUrl: sourceUrl || undefined,
-    externalId: externalId || undefined,
-    reference: reference || undefined,
-    publishedAt: publishedAt || undefined,
-    consultationDeadline: consultationDeadline || undefined,
-    plainNotes:
-      (plainNotes && plainNotes !== payloadText ? plainNotes : "") || undefined,
-  };
 }
 
 function permitPreviewTimestamp(permit: Permit | null | undefined) {
@@ -335,6 +219,7 @@ export default function Home() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCountry, setSelectedCountry] = useState("All");
   const selectedCountryRef = useRef("All");
+  const [loadingPermits, setLoadingPermits] = useState(false);
   const [selectedPermitDomain, setSelectedPermitDomain] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -443,12 +328,17 @@ export default function Home() {
     if (selectedCountry !== "All") query.set("country", selectedCountry);
     const headers: HeadersInit = {};
     if (token) headers.Authorization = `Bearer ${token}`;
+    setLoadingPermits(true);
     fetch(`${API_BASE}/api/permits?${query.toString()}`, { headers, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        if (controller.signal.aborted) return;
         setPermits(Array.isArray(data) ? data : []);
+        setLoadingPermits(false);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (err?.name !== "AbortError") setLoadingPermits(false);
+      });
     return () => controller.abort();
   }, [selectedCountry, API_BASE, token, isMounted]);
 
@@ -1000,7 +890,7 @@ export default function Home() {
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-400/80 mb-2">Permit database</p>
                   <h2 className="text-3xl font-bold">Browse Violations</h2>
-                  <p className="text-gray-500 mt-1 text-sm">Showing {filteredPermits.length} permits. Pick a country to see more.</p>
+                  <p className="text-gray-500 mt-1 text-sm">Showing {filteredPermits.length} permits.{selectedCountry === "All" ? " Pick a country to see more." : ""}</p>
                 </div>
                 <div className="flex gap-3 w-full md:w-auto">
                   <div className="relative flex-1 md:w-72">
@@ -1036,7 +926,13 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {loadingPermits && (
+                <div className="flex items-center justify-center gap-3 py-16 text-gray-500 text-sm" role="status">
+                  <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                  Loading permits...
+                </div>
+              )}
+              <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 ${loadingPermits ? "hidden" : ""}`}>
                 {filteredPermits.map((permit, idx) => (
                   <div
                     key={idx}
@@ -1119,7 +1015,19 @@ export default function Home() {
                     )}
                     {selectedPermitNotes.sourceKey && <DetailRow label="Source Key" value={selectedPermitNotes.sourceKey} />}
                     {selectedPermitNotes.sourceName && <DetailRow label="Source Name" value={selectedPermitNotes.sourceName} />}
-                    {selectedPermitNotes.sourceUrl && (
+                    {isAmdalnetPermit(selectedPermit) ? (
+                      <DetailRow
+                        label="Find it"
+                        value={
+                          <span>
+                            Search for &quot;{selectedPermit.project_title}&quot; on{" "}
+                            <a href={AMDALNET_URL} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-800 underline underline-offset-2 break-all">
+                              {AMDALNET_URL}
+                            </a>
+                          </span>
+                        }
+                      />
+                    ) : selectedPermitNotes.sourceUrl && (
                       <DetailRow
                         label="Source URL"
                         value={
