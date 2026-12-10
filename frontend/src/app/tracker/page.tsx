@@ -198,7 +198,7 @@ export default function TrackerPage() {
           <p className="text-gray-600 mt-2 max-w-2xl">
             Open permit applications for farms and industrial developments, collected from public registers.
           </p>
-          {stats && (
+          {stats && country === "All" && (
             <p className="text-sm text-gray-500 mt-2">
               {stats.totalPermits.toLocaleString()} permits across {stats.countriesCovered} countries
             </p>
